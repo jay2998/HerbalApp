@@ -1,0 +1,87 @@
+/* Medishop Admin — design tokens (v3: Teal / Mint / White) */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --zs-charcoal: #163b36;
+  --zs-charcoal-soft: #52706b;
+  --zs-page-bg: #f1f8f6;
+  --zs-cream: #f1f8f6;
+  --zs-beige: #f7fbfa;
+  --zs-beige-line: #dcebe6;
+
+  --zs-primary: #0b8075;       /* accent for alerts/actions that aren't "brand teal" */
+  --zs-primary-soft: #e3f4ee;
+
+  --zs-gold: #056b63;          /* brand gold — primary CTA / active states */
+  --zs-gold-soft: #e0f2ed;
+  --zs-gold-dark: #034e47;
+
+  --zs-white: #FFFFFF;
+  --zs-ink-60: rgba(16, 59, 54, 0.6);
+  --zs-ink-40: rgba(16, 59, 54, 0.4);
+  --zs-danger: #D9432B;
+  --zs-success: #2E9E5B;
+
+  --zs-font-display: 'Inter', -apple-system, sans-serif;
+  --zs-font-body: 'Inter', -apple-system, sans-serif;
+
+  --zs-shadow: 0 1px 2px rgba(16, 59, 54, 0.04), 0 8px 24px -12px rgba(16, 59, 54, 0.12);
+}
+
+.zs-root.dark {
+  --zs-page-bg: #071f1c;
+  --zs-cream: #071f1c;
+  --zs-beige: #163b36;
+  --zs-beige-line: #21473f;
+  --zs-charcoal: #f1f8f6;
+  --zs-charcoal-soft: #99b8b0;
+  --zs-white: #0e302a;
+
+  --zs-gold: #71cab2;
+  --zs-gold-soft: rgba(113, 202, 178, 0.14);
+  --zs-gold-dark: #056b63;
+
+  --zs-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.5);
+}
+
+.zs-root {
+  font-family: var(--zs-font-body);
+  background: var(--zs-page-bg);
+  color: var(--zs-charcoal);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.zs-display {
+  font-family: var(--zs-font-display);
+  letter-spacing: -0.015em;
+}
+
+.bg-zs-page { background: var(--zs-page-bg); }
+.bg-zs-beige { background: var(--zs-beige); }
+.border-zs-beigeLine { border-color: var(--zs-beige-line); }
+.text-zs-charcoal { color: var(--zs-charcoal); }
+.text-zs-danger { color: var(--zs-danger); }
+
+.bg-zs-gold { background: var(--zs-gold); }
+.text-zs-gold { color: var(--zs-gold); }
+.border-zs-gold { border-color: var(--zs-gold); }
+.bg-zs-gold\/15 { background: var(--zs-gold-soft); }
+.ring-zs-gold { --tw-ring-color: var(--zs-gold); }
+
+.bg-zs-danger { background: var(--zs-danger); }
+.bg-zs-danger\/90 { background: color-mix(in srgb, var(--zs-danger) 90%, transparent); }
+.bg-zs-charcoal { background: var(--zs-charcoal); }
+.bg-zs-charcoal-soft,
+.bg-zs-charcoalSoft { background: var(--zs-charcoal-soft); }
+.shadow-zs { box-shadow: var(--zs-shadow); }
+
+.zs-root :focus-visible {
+  outline: 2px solid var(--zs-gold);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zs-root * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+.zs-root aside { box-shadow: 2px 0 18px rgba(5, 107, 99, .03); }
+.zs-root main { background-image: radial-gradient(ellipse at top right, rgba(201, 235, 220, .3), transparent 60%); }
