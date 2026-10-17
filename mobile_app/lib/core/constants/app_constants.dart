@@ -1,6 +1,6 @@
 const String kApiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'https://api.medishop.zeescents.com/api',
+  defaultValue: 'https://ecommerce-herbel.vercel.app/api',
 );
 
 const String kGuestCartStorageKey = 'zeescents_guest_cart';

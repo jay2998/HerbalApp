@@ -133,8 +133,14 @@ class HeroBanner extends StatelessWidget {
       borderRadius: BorderRadius.circular(24),
       child: Stack(
         fit: StackFit.expand,
-        children: [
-          Image.network(image, fit: imageFit),
+          children: [
+            Image.network(image, fit: imageFit,
+                errorBuilder: (_, __, ___) => ColoredBox(
+                      color: AppTheme.primaryDark,
+                      child: const Center(
+                          child: Icon(Icons.local_florist_rounded,
+                              color: Colors.white70, size: 64)),
+                    )),
           Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
