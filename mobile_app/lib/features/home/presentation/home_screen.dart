@@ -1,15 +1,27 @@
-import 'package:dio/dio.dart';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/api/storefront_api.dart';
+import '../../../core/animation/app_animations.dart';
 import '../../../core/constants/showcase_categories.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/animated_product_card.dart';
 import '../../../core/widgets/brand_mark.dart';
-import '../../../core/widgets/product_display.dart';
+import '../../../core/widgets/hero_carousel.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.onMenuTap, this.onShopTap, this.onContactTap, this.onWishlistTap, this.onCartTap, this.onAccountTap, this.tabRefresh});
+  const HomeScreen({
+    super.key,
+    this.onMenuTap,
+    this.onShopTap,
+    this.onContactTap,
+    this.onWishlistTap,
+    this.onCartTap,
+    this.onAccountTap,
+    this.tabRefresh,
+  });
 
   final VoidCallback? onMenuTap;
   final VoidCallback? onShopTap;
@@ -23,21 +35,49 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
   final StorefrontApi _api = StorefrontApi();
   late Future<List<Map<String, dynamic>>> _productsFuture;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  int _categoryPage = 0;
+  Timer? _categoryTimer;
+
+  final List<Map<String, dynamic>> _heroBanners = const [
+    {
+      'image':
+          'https://images.unsplash.com/photo-1556228578-0d84b1a5e5e9?auto=format&fit=crop&w=1200&q=85',
+      'headline': 'Nature’s remedy, delivered.',
+      'subhead': 'Pure herbal wellness for every season.',
+      'buttonLabel': 'Shop herbal care',
+    },
+    {
+      'image':
+          'https://images.unsplash.com/photo-1623513918905-083822c2c8f9?auto=format&fit=crop&w=1200&q=85',
+      'headline': 'Daily essentials, made gentle.',
+      'subhead': 'Vitamins and supplements you can trust.',
+      'buttonLabel': 'Explore vitamins',
+    },
+    {
+      'image':
+          'https://images.unsplash.com/photo-1516577106730-25f422bfb3c2?auto=format&fit=crop&w=1200&q=85',
+      'headline': 'Personal care, naturally.',
+      'subhead': 'Kind to skin, kind to the planet.',
+      'buttonLabel': 'Browse personal care',
+    },
+  ];
 
   @override
   void initState() {
     super.initState();
     _loadContent();
     widget.tabRefresh?.addListener(_loadContent);
+    _startCategoryCarousel();
   }
 
   @override
   void dispose() {
+    _categoryTimer?.cancel();
     widget.tabRefresh?.removeListener(_loadContent);
     _searchController.dispose();
     super.dispose();
@@ -45,6 +85,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadContent() async {
     _productsFuture = _api.getProducts(limit: 100);
+  }
+
+  void _startCategoryCarousel() {
+    _categoryTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted) return;
+      setState(() => _categoryPage = (_categoryPage + 1) % kShowcaseCategories.length);
+    });
+  }
+
+  void _onProductTap(Map<String, dynamic> product) {
+    // Placeholder: navigate to product detail page when implemented.
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Opening ${product['name'] ?? 'product'} detail')),
+    );
   }
 
   @override
@@ -56,7 +110,8 @@ class _HomeScreenState extends State<HomeScreen> {
           onPressed: widget.onMenuTap,
           icon: const Icon(Icons.menu_rounded),
         ),
-        title: const BrandMark(iconSize: 32, textSize: 18),
+        centerTitle: true,
+        title: const BrandMark(iconSize: 30, textSize: 16),
         actions: [
           IconButton(
             tooltip: 'Wishlist',
@@ -68,71 +123,88 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: widget.onCartTap,
             icon: const Icon(Icons.shopping_cart_outlined),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 8),
         ],
       ),
-      body: RefreshIndicator(
-        color: AppTheme.primaryColor,
-        onRefresh: () async {
-          setState(() => _loadContent());
-          await _productsFuture;
-        },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-          children: [
-            Row(
+      body: CustomScrollView(
+        slivers: [
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _SearchHeaderDelegate(
+              controller: _searchController,
+              query: _searchQuery,
+              onChanged: (value) => setState(() => _searchQuery = value.trim().toLowerCase()),
+              onShopTap: widget.onShopTap,
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Column(
               children: [
-                const Icon(Icons.spa_outlined, color: AppTheme.primaryColor, size: 19),
-                const SizedBox(width: 8),
-                Text(
-                  'HERBAL WELLNESS & EVERYDAY CARE',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: AppTheme.secondaryColor,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                      ),
+                const SizedBox(height: 10),
+                HeroCarousel(
+                  items: _heroBanners
+                      .map((banner) => HeroBanner(
+                            image: banner['image'] as String,
+                            headline: banner['headline'] as String,
+                            subhead: banner['subhead'] as String?,
+                            buttonLabel: banner['buttonLabel'] as String?,
+                            onButtonTap: widget.onShopTap,
+                          ))
+                      .toList(),
+                  height: 190,
+                  onPageTap: (_) => widget.onShopTap?.call(),
+                ),
+                const SizedBox(height: 22),
+                _SectionHeader(
+                  title: 'Shop by category',
+                  subtitle: 'Find the right herbal essentials for your routine.',
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 150,
+                  child: PageView.builder(
+                    controller: PageController(initialPage: _categoryPage),
+                    itemCount: kShowcaseCategories.length,
+                    onPageChanged: (index) => setState(() => _categoryPage = index),
+                    itemBuilder: (context, index) {
+                      final category = kShowcaseCategories[index];
+                      final active = index == _categoryPage;
+                      return AnimatedContainer(
+                        duration: AppMotion.normal,
+                        curve: Curves.easeInOut,
+                        margin: const EdgeInsets.symmetric(horizontal: 16),
+                        transform: Matrix4.translationValues(
+                          active ? 0 : (index > _categoryPage ? 30 : -30),
+                          0,
+                          0,
+                        ),
+                        child: _CategoryCard(
+                          category: category,
+                          active: active,
+                          onTap: () {
+                            setState(() => _categoryPage = index);
+                            widget.onShopTap?.call();
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 26),
+                _ProductStrip(
+                  title: 'Featured',
+                  subtitle: 'Hand-picked herbal favorites',
+                  products: [],
+                  api: _api,
+                  onShopTap: widget.onShopTap,
+                  onProductTap: _onProductTap,
+                  shimmer: true,
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            _WelcomeBanner(onTap: widget.onShopTap),
-            const SizedBox(height: 14),
-            _SupportBanner(onTap: widget.onContactTap),
-            const SizedBox(height: 26),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: _productsFuture,
-              builder: (context, snapshot) {
-                return _TopCategoriesSection(
-                  products: snapshot.data ?? const [],
-                  onTap: widget.onShopTap,
-                );
-              },
-            ),
-            const SizedBox(height: 18),
-            TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _searchQuery = value.trim().toLowerCase()),
-              decoration: InputDecoration(
-                hintText: 'Search products',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _searchQuery.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                filled: true,
-                fillColor: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 18),
-            const _SectionHeading(title: 'Featured products', action: 'Shop all'),
-            const SizedBox(height: 12),
-            FutureBuilder<List<Map<String, dynamic>>>(
+          ),
+          SliverToBoxAdapter(
+            child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _productsFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -161,6 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onAction: widget.onShopTap,
                   );
                 }
+
                 final products = allProducts.where((product) {
                   return '${product['name'] ?? ''}'.toLowerCase().contains(_searchQuery);
                 }).toList();
@@ -177,21 +250,177 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }
 
-                return SizedBox(
-                  height: 244,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: products.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) => _ProductCard(
-                      api: _api,
-                      product: products[index],
-                      onSignInTap: widget.onAccountTap,
+                return Column(
+                  children: [
+                    const SizedBox(height: 22),
+                    _SectionHeader(
+                      title: 'Featured products',
+                      subtitle: 'Popular herbal essentials loved by our community.',
                     ),
-                  ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 260,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: products.take(8).length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 12),
+                        itemBuilder: (context, index) {
+                          final product = products[index];
+                          return AnimatedProductCard(
+                            api: _api,
+                            product: product,
+                            heroTag: 'product-${product['id']}',
+                            onTap: () => _onProductTap(product),
+                            width: 170,
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                  ],
                 );
               },
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SearchHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _SearchHeaderDelegate({
+    required this.controller,
+    required this.query,
+    required this.onChanged,
+    required this.onShopTap,
+  });
+
+  final TextEditingController controller;
+  final String query;
+  final ValueChanged<String> onChanged;
+  final VoidCallback? onShopTap;
+
+  @override
+  double get minExtent => 64;
+  @override
+  double get maxExtent => 64;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(
+      color: AppTheme.pageBackground,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              onChanged: onChanged,
+              decoration: InputDecoration(
+                hintText: 'Search herbal products',
+                hintStyle: TextStyle(color: AppTheme.mutedText, fontSize: 13),
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                suffixIcon: query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: () {
+                          controller.clear();
+                          onChanged('');
+                        },
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                      ),
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: AppTheme.borderLight),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: AppTheme.borderLight),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: AppTheme.primaryColor, width: 1.5),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          if (onShopTap != null)
+            FilledButton(
+              onPressed: onShopTap,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(42),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text('Shop', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _SearchHeaderDelegate oldDelegate) =>
+      oldDelegate.query != query || oldDelegate.controller != controller;
+}
+
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({required this.category, required this.active, required this.onTap});
+
+  final ShowcaseCategory category;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: AppMotion.normal,
+        curve: Curves.easeInOut,
+        width: 150,
+        decoration: BoxDecoration(
+          color: active ? AppTheme.primaryColor : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: active ? AppTheme.primaryColor : AppTheme.borderLight),
+          boxShadow: [
+            BoxShadow(color: AppTheme.cardShadow, blurRadius: active ? 16 : 10, offset: const Offset(0, 6)),
+          ],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ClipOval(
+              child: SizedBox.fromSize(
+                size: const Size(56, 56),
+                child: Image.network(category.image, fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      color: active ? Colors.white24 : Colors.white,
+                      child: Icon(category.icon, color: active ? Colors.white : AppTheme.primaryColor, size: 26),
+                    )),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(category.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: active ? Colors.white : AppTheme.secondaryColor,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                )),
+            const SizedBox(height: 3),
+            if (!active)
+              Text('Tap to explore',
+                  style: TextStyle(color: AppTheme.mutedText.withValues(alpha: 0.7), fontSize: 10)),
           ],
         ),
       ),
@@ -199,408 +428,91 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _WelcomeBanner extends StatelessWidget {
-  const _WelcomeBanner({this.onTap});
-
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 176),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppTheme.primaryColor,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'A little care goes a long way.',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
-                      ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Explore herbal wellness and everyday health essentials.',
-                  style: TextStyle(color: Colors.white70, height: 1.4),
-                ),
-                const SizedBox(height: 14),
-                TextButton.icon(
-                  onPressed: onTap,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppTheme.secondaryColor,
-                    backgroundColor: AppTheme.pageBackground,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                  icon: const Icon(Icons.arrow_forward_rounded, size: 17),
-                  label: const Text('Explore shop'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Icon(Icons.local_florist_rounded, color: Colors.white70, size: 58),
-        ],
-      ),
-    );
-  }
-}
-
-class _SupportBanner extends StatelessWidget {
-  const _SupportBanner({this.onTap});
-
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.all(15),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: const BoxDecoration(color: AppTheme.pageBackground, shape: BoxShape.circle),
-                child: const Icon(Icons.support_agent_rounded, color: AppTheme.primaryColor),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Need a little help?', style: TextStyle(fontWeight: FontWeight.w700)),
-                    SizedBox(height: 3),
-                    Text('Talk to our friendly support team', style: TextStyle(color: AppTheme.secondaryColor, fontSize: 12)),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: AppTheme.secondaryColor),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({required this.title, required this.action});
+class _ProductStrip extends StatelessWidget {
+  const _ProductStrip({
+    required this.title,
+    required this.subtitle,
+    required this.products,
+    required this.api,
+    required this.onShopTap,
+    required this.onProductTap,
+    this.shimmer = false,
+  });
 
   final String title;
-  final String action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-        Text(action, style: const TextStyle(color: AppTheme.primaryColor, fontWeight: FontWeight.w600, fontSize: 12)),
-      ],
-    );
-  }
-}
-
-class _ShowcaseEntry {
-  const _ShowcaseEntry({required this.name, required this.image, required this.icon, required this.subtitle});
-
-  final String name;
-  final String image;
-  final IconData icon;
   final String subtitle;
-}
-
-class _TopCategoriesSection extends StatelessWidget {
-  const _TopCategoriesSection({required this.products, this.onTap});
-
   final List<Map<String, dynamic>> products;
-  final VoidCallback? onTap;
-
-  static String _nameOf(Map<String, dynamic> product) =>
-      '${product['category_name'] ?? product['category'] ?? ''}'.trim();
+  final StorefrontApi api;
+  final VoidCallback? onShopTap;
+  final ValueChanged<Map<String, dynamic>> onProductTap;
+  final bool shimmer;
 
   @override
   Widget build(BuildContext context) {
-    final names = <String>{for (final product in products) _nameOf(product)}
-        .where((name) => name.isNotEmpty)
-        .take(kShowcaseCategories.length)
-        .toList();
-
-    final entries = <_ShowcaseEntry>[
-      if (names.isEmpty)
-        for (final category in kShowcaseCategories)
-          _ShowcaseEntry(
-            name: category.name,
-            image: category.image,
-            icon: category.icon,
-            subtitle: 'Explore essentials',
-          )
-      else
-        for (var index = 0; index < names.length; index++)
-          _ShowcaseEntry(
-            name: names[index],
-            image: kShowcaseCategories[index % kShowcaseCategories.length].image,
-            icon: kShowcaseCategories[index % kShowcaseCategories.length].icon,
-            subtitle: '${products.where((product) => _nameOf(product) == names[index]).length} items',
-          ),
-    ];
-
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'A LITTLE SOMETHING FOR EVERY ROUTINE',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: AppTheme.secondaryColor,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-              ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Top Categories',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 14),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: entries.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 0.78,
+        _SectionHeader(title: title, subtitle: subtitle),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 260,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: shimmer ? 4 : products.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              if (shimmer) return const ProductShimmer();
+              final product = products[index];
+              return AnimatedProductCard(
+                api: api,
+                product: product,
+                heroTag: 'product-${product['id']}',
+                onTap: () => onProductTap(product),
+                width: 170,
+              );
+            },
           ),
-          itemBuilder: (context, index) => _ShowcaseCategoryCard(entry: entries[index], onTap: onTap),
         ),
-        const SizedBox(height: 26),
       ],
     );
   }
 }
 
-class _ShowcaseCategoryCard extends StatelessWidget {
-  const _ShowcaseCategoryCard({required this.entry, this.onTap});
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, this.subtitle});
 
-  final _ShowcaseEntry entry;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFFF0F8F5),
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 62,
-                height: 62,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    ClipOval(
-                      child: ColoredBox(
-                        color: Colors.white,
-                        child: Image.network(
-                          entry.image,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Icon(entry.icon, color: AppTheme.primaryColor, size: 26),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      right: -4,
-                      bottom: -3,
-                      child: Container(
-                        width: 25,
-                        height: 25,
-                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                        child: Icon(entry.icon, color: AppTheme.primaryColor, size: 14),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                entry.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                entry.subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 10, color: Color(0xFF7B948B)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.api, required this.product, this.onSignInTap});
-
-  final StorefrontApi api;
-  final Map<String, dynamic> product;
-  final VoidCallback? onSignInTap;
+  final String title;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
-    final display = ProductDisplay.of(product, api.imageUrl(product) ?? '');
-    final id = int.tryParse('${product['id']}');
-
-    return Container(
-      width: 174,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(13),
-            child: SizedBox(
-              height: 116,
-              width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ProductImage(url: display.imageUrl, fit: BoxFit.cover),
-                  if (!display.inStock)
-                    const Positioned(
-                      left: 8,
-                      top: 8,
-                      child: _SoldOutBadge(),
-                    ),
-                  if (display.hasDiscount)
-                    Positioned(
-                      left: 8,
-                      top: 8,
-                      child: _DiscountBadge(percent: display.discountPercent),
-                    ),
-                  Positioned(
-                    top: 4,
-                    right: 4,
-                    child: IconButton.filledTonal(
-                      tooltip: 'Save to wishlist',
-                      onPressed: id == null ? null : () async {
-                        try {
-                          await api.addWishlistItem(id);
-                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved to wishlist')));
-                        } catch (error) {
-                          if (!context.mounted) return;
-                          final needsSignIn = error is DioException && error.response?.statusCode == 401;
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(needsSignIn ? 'Sign in to save favorites' : 'Could not save this item'),
-                            action: needsSignIn && onSignInTap != null ? SnackBarAction(label: 'Sign in', onPressed: onSignInTap!) : null,
-                          ));
-                        }
-                      },
-                      icon: const Icon(Icons.favorite_border_rounded, size: 17),
-                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                      padding: EdgeInsets.zero,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 9),
-          Text('${product['name'] ?? 'Product'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-          const Spacer(),
-          Row(
-            children: [
-              Expanded(child: ProductPriceText(display: display, size: 13)),
-              const SizedBox(width: 4),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(68, 36),
-                  padding: EdgeInsets.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: (id == null || !display.inStock) ? null : () async {
-                  try {
-                    await api.addCartItem(id);
-                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to cart')));
-                  } catch (_) {
-                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not add this item')));
-                  }
-                },
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(display.inStock ? Icons.add_shopping_cart_rounded : Icons.remove_shopping_cart_outlined, size: 15),
-                    const SizedBox(width: 4),
-                    Text(display.inStock ? 'Add' : 'Out', style: const TextStyle(fontSize: 11)),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          Text(title,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: 0.2)),
+          if (subtitle != null && subtitle!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(subtitle!,
+                style: TextStyle(color: AppTheme.mutedText, fontSize: 12, height: 1.4)),
+          ],
         ],
       ),
-    );
-  }
-}
-
-class _SoldOutBadge extends StatelessWidget {
-  const _SoldOutBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 4)]),
-      child: const Text('SOLD OUT', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Color(0xFF6B7280))),
-    );
-  }
-}
-
-class _DiscountBadge extends StatelessWidget {
-  const _DiscountBadge({required this.percent});
-
-  final int percent;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: const Color(0xFFB42318), borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 4)]),
-      child: Text('−$percent%', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Colors.white)),
     );
   }
 }
 
 class _MessagePanel extends StatelessWidget {
-  const _MessagePanel({required this.icon, required this.title, required this.subtitle, required this.actionLabel, this.onAction});
+  const _MessagePanel({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.actionLabel,
+    this.onAction,
+  });
 
   final IconData icon;
   final String title;
@@ -611,17 +523,21 @@ class _MessagePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppTheme.borderLight)),
       child: Column(
         children: [
-          Icon(icon, color: AppTheme.primaryColor, size: 32),
-          const SizedBox(height: 10),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 5),
-          Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.secondaryColor, fontSize: 13)),
-          const SizedBox(height: 10),
-          TextButton(onPressed: onAction, child: Text(actionLabel)),
+          Icon(icon, color: AppTheme.primaryColor, size: 40),
+          const SizedBox(height: 12),
+          Text(title, textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+          const SizedBox(height: 6),
+          Text(subtitle, textAlign: TextAlign.center,
+              style: TextStyle(color: AppTheme.mutedText, fontSize: 13)),
+          const SizedBox(height: 14),
+          TextButton(onPressed: onAction, child: Text(actionLabel,
+              style: const TextStyle(color: AppTheme.primaryColor, fontWeight: FontWeight.w700))),
         ],
       ),
     );

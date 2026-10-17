@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'core/animation/app_animations.dart';
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/brand_mark.dart';
@@ -129,18 +130,23 @@ class _NavButton extends StatelessWidget {
       message: label,
       child: IconButton(
         onPressed: onTap,
-        icon: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: selected ? AppTheme.primaryColor : Colors.transparent,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? AppTheme.primaryColor : Colors.white24,
-              width: 0.8,
+        icon: AnimatedScale(
+          scale: selected ? 1.08 : 1.0,
+          duration: AppMotion.fast,
+          curve: Curves.easeOut,
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: selected ? AppTheme.primaryColor : Colors.transparent,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: selected ? AppTheme.primaryColor : Colors.white24,
+                width: 0.8,
+              ),
             ),
+            child: Icon(icon, color: Colors.white, size: 21),
           ),
-          child: Icon(icon, color: Colors.white, size: 21),
         ),
       ),
     );
