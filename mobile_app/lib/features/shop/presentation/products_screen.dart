@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/api/storefront_api.dart';
+import '../../../core/constants/fallback_products.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/animated_product_card.dart';
 
@@ -36,7 +37,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   void initState() {
     super.initState();
-    _loadContent();
+    // Assign synchronously: the first build reads `_productsFuture`, so it must
+    // hold a value before any `await` runs. Falls back to offline products so
+    // the shop never looks blank when the backend is unreachable.
+    _productsFuture = loadProductsOrFallback(_api);
     widget.tabRefresh?.addListener(_loadContent);
   }
 
@@ -47,8 +51,21 @@ class _ProductsScreenState extends State<ProductsScreen> {
     super.dispose();
   }
 
-  Future<void> _loadContent() async {
-    _productsFuture = _api.getProducts(limit: 100);
+  void _loadContent() {
+    if (!mounted) return;
+    setState(() {
+      _productsFuture = loadProductsOrFallback(_api);
+    });
+  }
+
+  /// Awaits the in-flight request so pull-to-refresh shows its spinner until
+  /// the catalog has actually been reloaded.
+  Future<void> _waitForProducts() async {
+    try {
+      await _productsFuture;
+    } catch (_) {
+      // Failures surface through the FutureBuilder's retry panel.
+    }
   }
 
   List<Map<String, dynamic>> _filter(List<Map<String, dynamic>> products) {
@@ -176,8 +193,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 return RefreshIndicator(
                   color: AppTheme.primaryColor,
                   onRefresh: () async {
-                    setState(() => _loadContent());
-                    await _productsFuture;
+                    _loadContent();
+                    await _waitForProducts();
                   },
                   child: GridView.builder(
                     shrinkWrap: true,
@@ -221,15 +238,15 @@ class _SearchHeaderDelegate extends SliverPersistentHeaderDelegate {
   final ValueChanged<String> onChanged;
 
   @override
-  double get minExtent => 64;
+  double get minExtent => 56;
   @override
-  double get maxExtent => 64;
+  double get maxExtent => 56;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
       color: AppTheme.pageBackground,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Row(
         children: [
           Expanded(
@@ -252,7 +269,7 @@ class _SearchHeaderDelegate extends SliverPersistentHeaderDelegate {
                       ),
                 filled: true,
                 fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: const BorderSide(color: AppTheme.borderLight),

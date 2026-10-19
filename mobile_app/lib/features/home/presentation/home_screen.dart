@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/api/storefront_api.dart';
 import '../../../core/animation/app_animations.dart';
+import '../../../core/constants/fallback_products.dart';
 import '../../../core/constants/showcase_categories.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/animated_product_card.dart';
@@ -39,6 +40,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   final StorefrontApi _api = StorefrontApi();
   late Future<List<Map<String, dynamic>>> _productsFuture;
   final TextEditingController _searchController = TextEditingController();
+  final PageController _categoryPageController = PageController(initialPage: 0);
   String _searchQuery = '';
   int _categoryPage = 0;
   Timer? _categoryTimer;
@@ -67,119 +69,51 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     },
   ];
 
-  /// Fallback catalog so the home page never looks empty when the backend is
-  /// unreachable from the emulator or returns no products.
-  static const List<Map<String, dynamic>> kFallbackProducts = [
-    {
-      'id': 101,
-      'name': 'Turmeric Herbal Capsules',
-      'category_name': 'Herbal Care',
-      'price': 450,
-      'original_price': 550,
-      'has_discount': true,
-      'discount_percent': 18,
-      'stock_quantity': 24,
-      'image_url':
-          'https://images.unsplash.com/photo-1606803767263-7a59931f7e34?auto=format&fit=crop&w=600&q=85',
-    },
-    {
-      'id': 102,
-      'name': 'Ashwagandha Wellness Tablets',
-      'category_name': 'Vitamins',
-      'price': 320,
-      'original_price': 320,
-      'has_discount': false,
-      'discount_percent': 0,
-      'stock_quantity': 48,
-      'image_url':
-          'https://images.unsplash.com/photo-1590284943151-80015e97e706?auto=format&fit=crop&w=600&q=85',
-    },
-    {
-      'id': 103,
-      'name': 'Neem & Tulsi Face Wash',
-      'category_name': 'Personal Care',
-      'price': 240,
-      'original_price': 290,
-      'has_discount': true,
-      'discount_percent': 17,
-      'stock_quantity': 12,
-      'image_url':
-          'https://images.unsplash.com/photo-1606039188281-8847963fcc3c?auto=format&fit=crop&w=600&q=85',
-    },
-    {
-      'id': 104,
-      'name': 'Amla Immunity Juice',
-      'category_name': 'Herbal Care',
-      'price': 180,
-      'original_price': 180,
-      'has_discount': false,
-      'discount_percent': 0,
-      'stock_quantity': 36,
-      'image_url':
-          'https://images.unsplash.com/photo-1611767798110-0771419758d8?auto=format&fit=crop&w=600&q=85',
-    },
-    {
-      'id': 105,
-      'name': 'Triphala Digestive Tablets',
-      'category_name': 'Medicine',
-      'price': 260,
-      'original_price': 310,
-      'has_discount': true,
-      'discount_percent': 16,
-      'stock_quantity': 20,
-      'image_url':
-          'https://images.unsplash.com/photo-1556228578-0d84b1a5e5e9?auto=format&fit=crop&w=600&q=85',
-    },
-    {
-      'id': 106,
-      'name': 'Brahmi Memory Booster',
-      'category_name': 'Vitamins',
-      'price': 390,
-      'original_price': 390,
-      'has_discount': false,
-      'discount_percent': 0,
-      'stock_quantity': 15,
-      'image_url':
-          'https://images.unsplash.com/photo-1623513918905-083822c2c8f9?auto=format&fit=crop&w=600&q=85',
-    },
-  ];
-
   @override
   void initState() {
     super.initState();
-    _loadContent();
+    // Assign synchronously: the first build reads `_productsFuture`, so it must
+    // hold a value before any `await` runs. Falls back to offline products so
+    // the home page never looks blank when the backend is unreachable.
+    _productsFuture = loadProductsOrFallback(_api);
     widget.tabRefresh?.addListener(_loadContent);
     _startCategoryCarousel();
   }
+
   @override
   void dispose() {
     _categoryTimer?.cancel();
+    _categoryPageController.dispose();
     widget.tabRefresh?.removeListener(_loadContent);
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadContent() async {
-    _productsFuture = _api.getProducts(limit: 100);
-    try {
-      final products = await _productsFuture;
-      if (!mounted) return;
-      setState(() => _productsFuture = Future.value(products));
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _productsFuture = Future.value(kFallbackProducts));
-    }
+  /// Fetches the catalog with an offline fallback so home never goes blank.
+  void _loadContent() {
+    if (!mounted) return;
+    setState(() {
+      _productsFuture = loadProductsOrFallback(_api);
+    });
   }
 
   void _startCategoryCarousel() {
+    _categoryTimer?.cancel();
     _categoryTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted) return;
-      setState(() => _categoryPage = (_categoryPage + 1) % kShowcaseCategories.length);
+      final next = (_categoryPage + 1) % kShowcaseCategories.length;
+      setState(() => _categoryPage = next);
+      if (_categoryPageController.hasClients) {
+        _categoryPageController.animateToPage(
+          next,
+          duration: AppMotion.normal,
+          curve: Curves.easeInOut,
+        );
+      }
     });
   }
 
   void _onProductTap(Map<String, dynamic> product) {
-    // Placeholder: navigate to product detail page when implemented.
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Opening ${product['name'] ?? 'product'} detail')),
     );
@@ -239,7 +173,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   onPageTap: (_) => widget.onShopTap?.call(),
                 ),
                 const SizedBox(height: 22),
-                _SectionHeader(
+                const _SectionHeader(
                   title: 'Shop by category',
                   subtitle: 'Find the right herbal essentials for your routine.',
                 ),
@@ -247,7 +181,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 SizedBox(
                   height: 150,
                   child: PageView.builder(
-                    controller: PageController(initialPage: _categoryPage),
+                    controller: _categoryPageController,
                     itemCount: kShowcaseCategories.length,
                     onPageChanged: (index) => setState(() => _categoryPage = index),
                     itemBuilder: (context, index) {
@@ -274,16 +208,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     },
                   ),
                 ),
-                const SizedBox(height: 26),
-                _ProductStrip(
-                  title: 'Featured',
-                  subtitle: 'Hand-picked herbal favorites',
-                  products: [],
-                  api: _api,
-                  onShopTap: widget.onShopTap,
-                  onProductTap: _onProductTap,
-                  shimmer: true,
-                ),
+                const SizedBox(height: 22),
               ],
             ),
           ),
@@ -292,29 +217,40 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               future: _productsFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Padding(
-                    padding: EdgeInsets.all(28),
-                    child: Center(child: CircularProgressIndicator()),
+                  return _ProductStrip(
+                    title: 'Featured products',
+                    subtitle: 'Popular herbal essentials loved by our community.',
+                    products: const [],
+                    api: _api,
+                    onShopTap: widget.onShopTap,
+                    onProductTap: _onProductTap,
+                    shimmer: true,
                   );
                 }
                 if (snapshot.hasError) {
-                  return _MessagePanel(
-                    icon: Icons.cloud_off_outlined,
-                    title: 'Products are unavailable right now',
-                    subtitle: 'Check your connection and try again.',
-                    actionLabel: 'Try again',
-                    onAction: () => setState(_loadContent),
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: _MessagePanel(
+                      icon: Icons.cloud_off_outlined,
+                      title: 'Products are unavailable right now',
+                      subtitle: 'Check your connection and try again.',
+                      actionLabel: 'Try again',
+                      onAction: _loadContent,
+                    ),
                   );
                 }
 
                 final allProducts = snapshot.data ?? const [];
                 if (allProducts.isEmpty) {
-                  return _MessagePanel(
-                    icon: Icons.inventory_2_outlined,
-                    title: 'No products available yet',
-                    subtitle: 'New essentials will appear here as they are added to the shop.',
-                    actionLabel: 'Visit the shop',
-                    onAction: widget.onShopTap,
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: _MessagePanel(
+                      icon: Icons.inventory_2_outlined,
+                      title: 'No products available yet',
+                      subtitle: 'New essentials will appear here as they are added to the shop.',
+                      actionLabel: 'Visit the shop',
+                      onAction: widget.onShopTap,
+                    ),
                   );
                 }
 
@@ -322,47 +258,31 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   return '${product['name'] ?? ''}'.toLowerCase().contains(_searchQuery);
                 }).toList();
                 if (products.isEmpty) {
-                  return _MessagePanel(
-                    icon: Icons.search_off_rounded,
-                    title: 'No matching products',
-                    subtitle: 'Try another search term.',
-                    actionLabel: 'Clear search',
-                    onAction: () {
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: _MessagePanel(
+                      icon: Icons.search_off_rounded,
+                      title: 'No matching products',
+                      subtitle: 'Try another search term.',
+                      actionLabel: 'Clear search',
+                      onAction: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    ),
                   );
                 }
 
-                return Column(
-                  children: [
-                    const SizedBox(height: 22),
-                    _SectionHeader(
-                      title: 'Featured products',
-                      subtitle: 'Popular herbal essentials loved by our community.',
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 260,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: products.take(8).length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 12),
-                        itemBuilder: (context, index) {
-                          final product = products[index];
-                          return AnimatedProductCard(
-                            api: _api,
-                            product: product,
-                            heroTag: 'product-${product['id']}',
-                            onTap: () => _onProductTap(product),
-                            width: 170,
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 26),
-                  ],
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 26),
+                  child: _ProductStrip(
+                    title: 'Featured products',
+                    subtitle: 'Popular herbal essentials loved by our community.',
+                    products: products.take(8).toList(),
+                    api: _api,
+                    onShopTap: widget.onShopTap,
+                    onProductTap: _onProductTap,
+                  ),
                 );
               },
             ),
@@ -387,15 +307,15 @@ class _SearchHeaderDelegate extends SliverPersistentHeaderDelegate {
   final VoidCallback? onShopTap;
 
   @override
-  double get minExtent => 64;
+  double get minExtent => 56;
   @override
-  double get maxExtent => 64;
+  double get maxExtent => 56;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
       color: AppTheme.pageBackground,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Row(
         children: [
           Expanded(
@@ -418,7 +338,7 @@ class _SearchHeaderDelegate extends SliverPersistentHeaderDelegate {
                       ),
                 filled: true,
                 fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: const BorderSide(color: AppTheme.borderLight),
@@ -439,7 +359,7 @@ class _SearchHeaderDelegate extends SliverPersistentHeaderDelegate {
             FilledButton(
               onPressed: onShopTap,
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(42),
+                minimumSize: const Size(0, 42),
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),

@@ -123,14 +123,16 @@ class ProductPriceText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      runSpacing: 2,
       children: [
         Text(
           'PKR ${_trim(display.price)}',
           style: TextStyle(fontSize: size, fontWeight: FontWeight.w700),
         ),
-        if (display.hasDiscount) ...[
-          const SizedBox(width: 6),
+        if (display.hasDiscount)
           Text(
             'PKR ${_trim(display.originalPrice)}',
             style: TextStyle(
@@ -140,7 +142,6 @@ class ProductPriceText extends StatelessWidget {
               decorationColor: const Color(0xFF7B948B),
             ),
           ),
-        ],
       ],
     );
   }

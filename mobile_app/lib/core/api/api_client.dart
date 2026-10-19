@@ -35,8 +35,8 @@ class AppApiClient {
   final Dio _dio = Dio(
     BaseOptions(
       baseUrl: kApiBaseUrl,
-      connectTimeout: const Duration(seconds: 20),
-      receiveTimeout: const Duration(seconds: 25),
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 15),
       contentType: 'application/json',
     ),
   );

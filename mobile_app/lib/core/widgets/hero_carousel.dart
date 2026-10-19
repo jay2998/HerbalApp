@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../animation/app_animations.dart';
@@ -33,29 +35,39 @@ class HeroCarousel extends StatefulWidget {
 class _HeroCarouselState extends State<HeroCarousel> with SingleTickerProviderStateMixin {
   final PageController _pageController = PageController(initialPage: 0);
   int _current = 0;
+  Timer? _autoPlayTimer;
 
   @override
   void initState() {
     super.initState();
     _pageController.addListener(() {
-      if (_pageController.page != null) {
-        setState(() => _current = _pageController.page!.round());
+      if (_pageController.hasClients && _pageController.page != null) {
+        final newPage = _pageController.page!.round();
+        if (_current != newPage && mounted) {
+          setState(() => _current = newPage);
+        }
       }
     });
     _startAutoPlay();
   }
 
   void _startAutoPlay() {
-    Future.delayed(widget.autoPlayInterval, () {
-      if (!mounted) return;
+    _autoPlayTimer?.cancel();
+    if (widget.items.length <= 1) return;
+    _autoPlayTimer = Timer.periodic(widget.autoPlayInterval, (_) {
+      if (!mounted || !_pageController.hasClients) return;
       final next = (_current + 1) % widget.items.length;
-      _pageController.animateToPage(next,
-          duration: AppMotion.normal, curve: Curves.easeInOut);
+      _pageController.animateToPage(
+        next,
+        duration: AppMotion.normal,
+        curve: Curves.easeInOut,
+      );
     });
   }
 
   @override
   void dispose() {
+    _autoPlayTimer?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -135,7 +147,7 @@ class HeroBanner extends StatelessWidget {
         fit: StackFit.expand,
           children: [
             Image.network(image, fit: imageFit,
-                errorBuilder: (_, __, ___) => ColoredBox(
+                errorBuilder: (_, _, _) => ColoredBox(
                       color: AppTheme.primaryDark,
                       child: const Center(
                           child: Icon(Icons.local_florist_rounded,

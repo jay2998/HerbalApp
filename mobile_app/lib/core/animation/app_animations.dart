@@ -12,7 +12,7 @@ class AppMotion {
   static const Curve spring = Curves.elasticOut;
   static const Curve bounce = Curves.bounceOut;
 
-  static const Duration splashReveal = Duration(milliseconds: 900);
+  static const Duration splashReveal = Duration(milliseconds: 400);
   static const Duration pageTransition = Duration(milliseconds: 300);
   static const Duration carouselAutoPlay = Duration(seconds: 4);
   static const Duration cardHover = Duration(milliseconds: 150);

@@ -32,7 +32,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     _controller.forward().whenComplete(() {
       if (!mounted) return;
-      Future.delayed(const Duration(milliseconds: 400), () {
+      Future.delayed(const Duration(milliseconds: 200), () {
         if (!mounted) return;
         Navigator.of(context).pushReplacement(
           AppMotion.fadeThrough((_) => const AppShell()),
