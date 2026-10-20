@@ -84,7 +84,7 @@ const List<Map<String, dynamic>> kFallbackProducts = [
 Future<List<Map<String, dynamic>>> loadProductsOrFallback(
   StorefrontApi api, {
   int limit = 100,
-  Duration timeout = const Duration(seconds: 3),
+  Duration timeout = const Duration(seconds: 15),
   void Function()? onFallback,
 }) async {
   try {
