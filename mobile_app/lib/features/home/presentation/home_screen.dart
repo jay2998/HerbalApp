@@ -11,6 +11,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/animated_product_card.dart';
 import '../../../core/widgets/brand_mark.dart';
 import '../../../core/widgets/hero_carousel.dart';
+import '../../../core/widgets/offline_banner.dart';
+import '../../../features/products/presentation/product_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -44,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   String _searchQuery = '';
   int _categoryPage = 0;
   Timer? _categoryTimer;
+  bool _offline = false;
 
   final List<Map<String, dynamic>> _heroBanners = const [
     {
@@ -75,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Assign synchronously: the first build reads `_productsFuture`, so it must
     // hold a value before any `await` runs. Falls back to offline products so
     // the home page never looks blank when the backend is unreachable.
-    _productsFuture = loadProductsOrFallback(_api);
+    _productsFuture = loadProductsOrFallback(_api, onFallback: () => setState(() => _offline = true));
     widget.tabRefresh?.addListener(_loadContent);
     _startCategoryCarousel();
   }
@@ -93,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void _loadContent() {
     if (!mounted) return;
     setState(() {
-      _productsFuture = loadProductsOrFallback(_api);
+      _productsFuture = loadProductsOrFallback(_api, onFallback: () => setState(() => _offline = true));
     });
   }
 
@@ -114,9 +117,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _onProductTap(Map<String, dynamic> product) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Opening ${product['name'] ?? 'product'} detail')),
-    );
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ProductDetailScreen(product: product),
+    ));
   }
 
   @override
@@ -144,8 +147,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           const SizedBox(width: 8),
         ],
       ),
-      body: CustomScrollView(
-        slivers: [
+      body: RefreshIndicator(
+        color: AppTheme.primaryColor,
+        onRefresh: () async {
+          _loadContent();
+          await _productsFuture;
+        },
+        child: CustomScrollView(
+          slivers: [
           SliverPersistentHeader(
             pinned: true,
             delegate: _SearchHeaderDelegate(
@@ -212,6 +221,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ],
             ),
           ),
+          if (_offline) ...[
+            SliverToBoxAdapter(
+              child: OfflineBanner(onRetry: _loadContent),
+            ),
+          ],
           SliverToBoxAdapter(
             child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _productsFuture,
@@ -289,8 +303,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
+
 }
 
 class _SearchHeaderDelegate extends SliverPersistentHeaderDelegate {

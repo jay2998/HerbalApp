@@ -5,6 +5,8 @@ import '../../../core/api/storefront_api.dart';
 import '../../../core/constants/fallback_products.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/animated_product_card.dart';
+import '../../../core/widgets/offline_banner.dart';
+import '../../../features/products/presentation/product_detail_screen.dart';
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key, this.onMenuTap, this.onSignInTap, this.tabRefresh});
@@ -23,6 +25,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   late Future<List<Map<String, dynamic>>> _productsFuture;
   String _query = '';
   String _selectedCategory = 'All';
+  bool _offline = false;
 
   static const List<String> kCategories = [
     'All',
@@ -54,7 +57,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   void _loadContent() {
     if (!mounted) return;
     setState(() {
-      _productsFuture = loadProductsOrFallback(_api);
+      _productsFuture = loadProductsOrFallback(_api, onFallback: () => setState(() => _offline = true));
     });
   }
 
@@ -79,9 +82,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   void _onProductTap(Map<String, dynamic> product) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Opening ${product['name'] ?? 'product'} detail')),
-    );
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ProductDetailScreen(product: product),
+    ));
   }
 
   @override
@@ -152,6 +155,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ],
             ),
           ),
+          if (_offline) ...[
+            SliverToBoxAdapter(
+              child: OfflineBanner(onRetry: _loadContent),
+            ),
+          ],
           SliverToBoxAdapter(
             child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _productsFuture,

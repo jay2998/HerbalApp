@@ -26,10 +26,10 @@ class StorefrontApi {
     await _dio.delete('/wishlist/$productId');
   }
 
-  Future<List<Map<String, dynamic>>> addCartItem(int productId) async {
+  Future<List<Map<String, dynamic>>> addCartItem(int productId, {int quantity = 1}) async {
     final response = await _dio.post('/cart/items', data: {
       'product_id': productId,
-      'quantity': 1,
+      'quantity': quantity,
     });
     return _unwrapList(response.data);
   }

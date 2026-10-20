@@ -20,6 +20,7 @@ class AnimatedProductCard extends StatefulWidget {
     this.heroTag,
     this.width = 170,
     this.onTap,
+    this.onWishlistTap,
   });
 
   final StorefrontApi api;
@@ -29,6 +30,7 @@ class AnimatedProductCard extends StatefulWidget {
   final String? heroTag;
   final double width;
   final VoidCallback? onTap;
+  final VoidCallback? onWishlistTap;
 
   @override
   State<AnimatedProductCard> createState() => _AnimatedProductCardState();
@@ -36,6 +38,7 @@ class AnimatedProductCard extends StatefulWidget {
 
 class _AnimatedProductCardState extends State<AnimatedProductCard> {
   bool _pressed = false;
+  bool _busy = false;
 
   void _onTapDown(_) => setState(() => _pressed = true);
   void _onTapUp(_) => setState(() => _pressed = false);
@@ -106,7 +109,23 @@ class _AnimatedProductCardState extends State<AnimatedProductCard> {
                             icon: const Icon(Icons.favorite_border_rounded, size: 17),
                             constraints: const BoxConstraints.tightFor(width: 34, height: 34),
                             padding: EdgeInsets.zero,
-                            onPressed: productId == null ? null : () async {},
+                            onPressed: productId == null ? null : () async {
+                              if (widget.onWishlistTap != null) {
+                                widget.onWishlistTap!();
+                                return;
+                              }
+                              final messenger = ScaffoldMessenger.of(context);
+                              try {
+                                await widget.api.addWishlistItem(productId);
+                                if (mounted) {
+                                  messenger.showSnackBar(const SnackBar(content: Text('Added to wishlist')));
+                                }
+                              } catch (_) {
+                                if (mounted) {
+                                  messenger.showSnackBar(const SnackBar(content: Text('Could not add to wishlist')));
+                                }
+                              }
+                            },
                           ),
                         ),
                       ],
@@ -124,10 +143,21 @@ class _AnimatedProductCardState extends State<AnimatedProductCard> {
               const SizedBox(height: 6),
               ProductPriceText(display: display, size: 13),
               const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: productId == null || !inStock ? null : () async {},
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: productId == null || !inStock || _busy ? null : () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      setState(() => _busy = true);
+                      try {
+                        await widget.api.addCartItem(productId);
+                        if (mounted) messenger.showSnackBar(const SnackBar(content: Text('Added to cart')));
+                      } catch (_) {
+                        if (mounted) messenger.showSnackBar(const SnackBar(content: Text('Could not add to cart')));
+                      } finally {
+                        if (mounted) setState(() => _busy = false);
+                      }
+                    },
                   style: FilledButton.styleFrom(
                     minimumSize: Size.zero,
                     padding: const EdgeInsets.symmetric(vertical: 10),

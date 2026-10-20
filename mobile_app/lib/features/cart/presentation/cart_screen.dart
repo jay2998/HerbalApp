@@ -27,6 +27,16 @@ class _CartScreenState extends State<CartScreen> {
 
   void _reload() => setState(() => _cartFuture = _api.getCart());
 
+  /// Awaits the in-flight request so pull-to-refresh shows its spinner until
+  /// the cart has actually been reloaded.
+  Future<void> _waitForCart() async {
+    try {
+      await _cartFuture;
+    } catch (_) {
+      // Failures surface through the FutureBuilder's retry panel.
+    }
+  }
+
   Future<void> _changeQuantity(int itemId, int quantity) async {
     try {
       await _api.updateCartItem(itemId, quantity);
@@ -52,8 +62,14 @@ class _CartScreenState extends State<CartScreen> {
         leading: IconButton(tooltip: 'Open menu', onPressed: widget.onMenuTap, icon: const Icon(Icons.menu_rounded)),
         title: const Text('Cart'),
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _cartFuture,
+      body: RefreshIndicator(
+        color: AppTheme.primaryColor,
+        onRefresh: () async {
+          _reload();
+          await _waitForCart();
+        },
+        child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _cartFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -141,8 +157,10 @@ class _CartScreenState extends State<CartScreen> {
           );
         },
       ),
-    );
-  }
+    ),
+  );
+}
+
 }
 
 class _CartItemTile extends StatelessWidget {

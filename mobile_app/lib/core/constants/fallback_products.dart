@@ -79,11 +79,13 @@ const List<Map<String, dynamic>> kFallbackProducts = [
 
 /// Loads products via [api], falling back to [kFallbackProducts] whenever the
 /// backend is unreachable or returns nothing. The returned future never
-/// completes with an error.
+/// completes with an error. Pass [onFallback] to be notified when fallback is
+/// used so the page can show an offline banner.
 Future<List<Map<String, dynamic>>> loadProductsOrFallback(
   StorefrontApi api, {
   int limit = 100,
   Duration timeout = const Duration(seconds: 3),
+  void Function()? onFallback,
 }) async {
   try {
     final products = await api.getProducts(limit: limit).timeout(timeout);
@@ -91,5 +93,6 @@ Future<List<Map<String, dynamic>>> loadProductsOrFallback(
   } catch (_) {
     // fall through to fallback
   }
+  onFallback?.call();
   return List<Map<String, dynamic>>.from(kFallbackProducts);
 }

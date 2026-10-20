@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'core/api/storefront_api.dart';
 import 'core/animation/app_animations.dart';
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
@@ -26,8 +27,28 @@ class _AppShellState extends State<AppShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TabRefreshNotifier _tabRefresh = TabRefreshNotifier();
   int _index = 0;
+  int _cartCount = 0;
+  bool _cartLoaded = false;
+
+  Future<void> _loadCartCount() async {
+    if (_cartLoaded) return;
+    try {
+      final cart = await StorefrontApi().getCart();
+      if (mounted) setState(() => _cartCount = cart.length);
+    } catch (_) {
+      // ignore — badge stays at 0 until cart loads
+    } finally {
+      if (mounted) setState(() => _cartLoaded = true);
+    }
+  }
 
   void _openDrawer() => _scaffoldKey.currentState?.openDrawer();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCartCount();
+  }
 
   void _openAbout() {
     _scaffoldKey.currentState?.closeDrawer();
@@ -105,7 +126,7 @@ WishlistScreen(onMenuTap: _openDrawer, onShopTap: () => _selectTab(1)),
                 _NavButton(icon: Icons.home_rounded, label: 'Home', selected: _index == 0, onTap: () => _selectTab(0)),
                 _NavButton(icon: Icons.favorite_border_rounded, label: 'Wishlist', selected: _index == 2, onTap: () => _selectTab(2)),
                 _NavButton(icon: Icons.shopping_bag_outlined, label: 'Shop', selected: _index == 1, onTap: () => _selectTab(1)),
-                _NavButton(icon: Icons.shopping_cart_outlined, label: 'Cart', selected: _index == 3, onTap: () => _selectTab(3)),
+                _NavButton(icon: Icons.shopping_cart_outlined, label: 'Cart', selected: _index == 3, onTap: () => _selectTab(3), badge: _cartLoaded ? _cartCount : null),
                 _NavButton(icon: Icons.person_outline_rounded, label: 'Account', selected: _index == 4, onTap: () => _selectTab(4)),
               ],
             ),
@@ -117,12 +138,13 @@ WishlistScreen(onMenuTap: _openDrawer, onShopTap: () => _selectTab(1)),
 }
 
 class _NavButton extends StatelessWidget {
-  const _NavButton({required this.icon, required this.label, required this.selected, required this.onTap});
+  const _NavButton({required this.icon, required this.label, required this.selected, required this.onTap, this.badge});
 
   final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final int? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +167,28 @@ class _NavButton extends StatelessWidget {
                 width: 0.8,
               ),
             ),
-            child: Icon(icon, color: Colors.white, size: 21),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(icon, color: Colors.white, size: 21),
+                if (badge != null && badge! > 0)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Container(
+                      width: 16,
+                      height: 16,
+                      decoration: const BoxDecoration(color: Color(0xFFF43F5E), shape: BoxShape.circle),
+                      child: Center(
+                        child: Text(
+                          badge! > 9 ? '9+' : '$badge',
+                          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
